@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily OS | Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e293b, #0f172a);
+            min-height: 100vh;
+            color: #f1f5f9;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1.25rem;
+        }
+
+        .glass-darker {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .status-pendente { color: #94a3b8; }
+        .status-realizada { color: #10b981; }
+        .status-cancelada { color: #ef4444; }
+        .status-reagendar { color: #f59e0b; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+
+        .mode-morning { background: radial-gradient(circle at top left, #334155, #0f172a); }
+        .mode-night { background: radial-gradient(circle at top left, #0f172a, #020617); }
+        
+        .accordion-content {
+            transition: max-height 0.3s ease-out, opacity 0.3s ease;
+            overflow: hidden;
+        }
+
+        select option { background: #1e293b; color: white; }
+        input[type="time"] { color-scheme: dark; }
+    </style>
+</head>
+<body class="transition-all duration-500 mode-morning p-4 md:p-8 relative">
+
+    <div class="absolute top-4 right-6 text-[10px] uppercase font-bold tracking-widest text-slate-500 z-50 pointer-events-none">
+        v3.2
+    </div>
+
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 relative">
+        
+        <aside class="lg:col-span-3 flex flex-col gap-6">
+            <div class="glass p-6 flex flex-col items-center">
+                <div class="mb-4 p-3 bg-white/5 rounded-full">
+                    <i data-lucide="layout-dashboard" class="w-8 h-8 text-indigo-400"></i>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight mb-6">Daily OS</h1>
+                
+                <div class="w-full space-y-4">
+                    <div class="glass-darker p-4 rounded-xl text-center">
+                        <div id="clock" class="text-3xl font-mono font-medium">00:00:00</div>
+                        <div id="date" class="text-xs uppercase tracking-widest text-indigo-400 mt-1 font-semibold">--/--/----</div>
+                    </div>
+
+                    <div class="flex items-center justify-between glass-darker p-3 rounded-xl px-4">
+                        <span class="text-sm font-medium">Ambiente</span>
+                        <div class="flex bg-black/20 p-1 rounded-lg">
+                            <button onclick="setMode('morning')" id="btn-morning" class="p-2 rounded-md transition-all">
+                                <i data-lucide="sun" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="setMode('night')" id="btn-night" class="p-2 rounded-md transition-all">
+                                <i data-lucide="moon" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass p-6">
+                <div class="flex items-center gap-2 mb-4 text-indigo-400">
+                    <i data-lucide="target" class="w-5 h-5"></i>
+                    <h2 class="font-semibold">Clientes Foco</h2>
+                </div>
+                <div class="space-y-3">
+                    <input type="text" id="crm-1" oninput="updateCRM(0, this.value)" placeholder="Cliente 1..." class="w-full bg-white/5 border border-white/5 p-2 rounded-lg text-sm focus:border-indigo-500 outline-none transition-all">
+                    <input type="text" id="crm-2" oninput="updateCRM(1, this.value)" placeholder="Cliente 2..." class="w-full bg-white/5 border border-white/5 p-2 rounded-lg text-sm focus:border-indigo-500 outline-none transition-all">
+                    <input type="text" id="crm-3" oninput="updateCRM(2, this.value)" placeholder="Cliente 3..." class="w-full bg-white/5 border border-white/5 p-2 rounded-lg text-sm focus:border-indigo-500 outline-none transition-all">
+                </div>
+            </div>
+        </aside>
+
+        <main class="lg:col-span-9 grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <div class="glass p-6 flex flex-col h-fit max-h-[350px]">
+                <div class="flex items-center justify-between mb-4 shrink-0">
+                    <div class="flex items-center gap-2 text-indigo-400">
+                        <i data-lucide="calendar" class="w-5 h-5"></i>
+                        <h2 class="font-semibold">Agenda & Reuniões</h2>
+                    </div>
+                    <button onclick="addAgendaItem()" class="p-1 hover:bg-white/10 rounded-md transition-colors"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                </div>
+                <div id="agenda-container" class="space-y-3 custom-scrollbar overflow-y-auto pr-2"></div>
+            </div>
+
+            <div class="glass p-6 flex flex-col h-fit max-h-[350px]">
+                <div class="flex items-center justify-between mb-4 shrink-0">
+                    <div class="flex items-center gap-2 text-emerald-400">
+                        <i data-lucide="check-square" class="w-5 h-5"></i>
+                        <h2 class="font-semibold">Action Items</h2>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="addAccordion('actionItems')" class="text-[10px] uppercase bg-white/5 px-2 py-1 rounded hover:bg-white/10 transition-all">Novo Grupo</button>
+                        <button onclick="addTask('actionItems')" class="text-[10px] uppercase bg-white/5 px-2 py-1 rounded hover:bg-white/10 transition-all">Nova Tarefa</button>
+                    </div>
+                </div>
+                <div id="actionItems-container" class="space-y-4 custom-scrollbar overflow-y-auto pr-2"></div>
+            </div>
+
+            <div class="glass p-6 flex flex-col h-fit max-h-[350px]">
+                <div class="flex items-center justify-between mb-4 shrink-0">
+                    <div class="flex items-center gap-2 text-sky-400">
+                        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                        <h2 class="font-semibold">Follow-Ups</h2>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="addAccordion('followUps')" class="text-[10px] uppercase bg-white/5 px-2 py-1 rounded hover:bg-white/10 transition-all">Novo Grupo</button>
+                        <button onclick="addTask('followUps')" class="text-[10px] uppercase bg-white/5 px-2 py-1 rounded hover:bg-white/10 transition-all">Novo FUP</button>
+                    </div>
+                </div>
+                <div id="followUps-container" class="space-y-4 custom-scrollbar overflow-y-auto pr-2"></div>
+            </div>
+
+            <div class="glass p-6 flex flex-col h-fit max-h-[350px]">
+                <div class="flex items-center justify-between mb-4 shrink-0">
+                    <div class="flex items-center gap-2 text-fuchsia-400">
+                        <i data-lucide="briefcase" class="w-5 h-5"></i>
+                        <h2 class="font-semibold">Propostas</h2>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="addAccordion('propostas')" class="text-[10px] uppercase bg-white/5 px-2 py-1 rounded hover:bg-white/10 transition-all">Novo Grupo</button>
+                        <button onclick="addTask('propostas')" class="text-[10px] uppercase bg-white/5 px-2 py-1 rounded hover:bg-white/10 transition-all">Nova Prop</button>
+                    </div>
+                </div>
+                <div id="propostas-container" class="space-y-4 custom-scrollbar overflow-y-auto pr-2"></div>
+            </div>
+
+            <div class="glass p-6 md:col-span-2">
+                <div class="flex items-center gap-2 mb-4 text-amber-400">
+                    <i data-lucide="file-text" class="w-5 h-5"></i>
+                    <h2 class="font-semibold">Anotações</h2>
+                </div>
+                <textarea id="notes-content" oninput="updateNotes(this.value)" placeholder="Insira informações relevantes, rascunhos ou insights..." 
+                          class="w-full h-[150px] bg-transparent border-none outline-none resize-none text-sm leading-relaxed custom-scrollbar overflow-y-auto"></textarea>
+            </div>
+        </main>
+    </div>
+
+    <div class="fixed bottom-8 right-8 flex items-center gap-4 z-40">
+        <button onclick="openHistoryModal()" class="glass-darker hover:bg-white/10 border-white/10 text-white px-5 py-3 rounded-full shadow-lg flex items-center gap-2 transition-all">
+            <i data-lucide="history" class="w-5 h-5 text-slate-300"></i>
+            <span class="text-sm font-semibold text-slate-300">Dias Anteriores</span>
+        </button>
+        <button onclick="copyBriefing()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 transition-all transform hover:scale-105 active:scale-95">
+            <i data-lucide="send" class="w-5 h-5"></i>
+            <span class="font-semibold">Preparar Briefing</span>
+        </button>
+    </div>
+
+    <div id="toast" class="fixed bottom-24 right-8 z-50 bg-emerald-500 text-white px-4 py-2 rounded-lg opacity-0 transition-opacity pointer-events-none shadow-lg">Copiado com sucesso!</div>
+
+    <div id="history-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeHistoryModal()"></div>
+        <div class="relative glass w-full max-w-4xl max-h-[85vh] flex flex-col rounded-2xl shadow-2xl border border-white/10 overflow-hidden">
+            <div class="flex items-center justify-between p-6 border-b border-white/10 bg-white/5">
+                <div class="flex items-center gap-3 text-indigo-400">
+                    <i data-lucide="archive" class="w-6 h-6"></i>
+                    <h2 class="text-lg font-bold">Histórico de Dias Anteriores</h2>
+                </div>
+                <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4" id="history-list-container">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ESTADO INICIAL ---
+        let state = {
+            lastDate: new Date().toLocaleDateString('pt-BR'),
+            mode: 'morning',
+            crm: ['', '', ''],
+            agenda: [],
+            actionItems: { loose: [], groups: [] },
+            followUps: { loose: [], groups: [] },
+            propostas: { loose: [], groups: [] },
+            notes: ''
+        };
+
+        // --- INICIALIZAÇÃO & MIGRAÇÃO ---
+        window.onload = () => {
+            const saved_v3_2 = localStorage.getItem('dailyOS_v3_2_data');
+            const saved_v3_1 = localStorage.getItem('dailyOS_v3_1_data'); // Migração
+
+            if (saved_v3_2) {
+                state = { ...state, ...JSON.parse(saved_v3_2) };
+            } else if (saved_v3_1) {
+                state = { ...state, ...JSON.parse(saved_v3_1) };
+                save(); 
+            }
+
+            checkDayRollover();
+            renderAll();
+            updateClock();
+            setInterval(updateClock, 1000);
+        };
+
+        function save() {
+            localStorage.setItem('dailyOS_v3_2_data', JSON.stringify(state));
+        }
+
+        // --- VIRADA DE DIA ---
+        function checkDayRollover() {
+            const todayStr = new Date().toLocaleDateString('pt-BR');
+            if (state.lastDate && state.lastDate !== todayStr) {
+                let history = JSON.parse(localStorage.getItem('dailyOS_history') || localStorage.getItem('dailyOS_v3_history') || '[]');
+                history.unshift({ date: state.lastDate, data: JSON.parse(JSON.stringify(state)) });
+                localStorage.setItem('dailyOS_history', JSON.stringify(history));
+
+                // Limpar para o novo dia
+                state.crm = ['', '', ''];
+                state.agenda = [];
+                state.actionItems = { loose: [], groups: [] };
+                state.followUps = { loose: [], groups: [] };
+                state.propostas = { loose: [], groups: [] };
+                state.notes = '';
+                state.lastDate = todayStr;
+                save();
+            } else if (!state.lastDate) {
+                state.lastDate = todayStr;
+                save();
+            }
+        }
+
+        // --- CAMPOS SIMPLES ---
+        function updateCRM(index, value) { state.crm[index] = value; save(); }
+        function updateNotes(value) { state.notes = value; save(); }
+
+        // --- RENDERIZADORES ---
+        function renderAll() {
+            setMode(state.mode);
+            document.getElementById('crm-1').value = state.crm[0] || '';
+            document.getElementById('crm-2').value = state.crm[1] || '';
+            document.getElementById('crm-3').value = state.crm[2] || '';
+            document.getElementById('notes-content').value = state.notes || '';
+            
+            renderAgenda();
+            renderTaskSection('actionItems', 'actionItems-container');
+            renderTaskSection('followUps', 'followUps-container');
+            renderTaskSection('propostas', 'propostas-container');
+            lucide.createIcons();
+        }
+
+        // --- AGENDA ---
+        function addAgendaItem() {
+            state.agenda.push({ id: Date.now(), text: '', time: '', done: false, status: 'pendente' });
+            renderAgenda();
+            save();
+        }
+
+        function renderAgenda() {
+            const container = document.getElementById('agenda-container');
+            container.innerHTML = state.agenda.map((item, idx) => `
+                <div class="flex items-center gap-2 group glass-darker p-2 rounded-lg border border-white/5">
+                    <input type="checkbox" ${item.done ? 'checked' : ''} onchange="updateAgenda(${idx}, 'done', this.checked)" class="w-4 h-4 rounded accent-indigo-500 shrink-0">
+                    <input type="text" value="${item.text}" oninput="updateAgenda(${idx}, 'text', this.value)" placeholder="Evento..." class="bg-transparent border-none outline-none text-xs flex-1 min-w-0 ${item.done ? 'line-through opacity-50' : ''}">
+                    <input type="time" value="${item.time || ''}" onchange="updateAgenda(${idx}, 'time', this.value)" class="bg-black/20 border border-white/10 rounded px-1.5 py-0.5 outline-none text-[11px] text-indigo-300 font-mono shrink-0">
+                    <select onchange="updateAgenda(${idx}, 'status', this.value)" class="bg-transparent text-[10px] font-bold uppercase outline-none status-${item.status} shrink-0">
+                        <option value="pendente" ${item.status === 'pendente' ? 'selected' : ''}>Pendente</option>
+                        <option value="realizada" ${item.status === 'realizada' ? 'selected' : ''}>Realizada</option>
+                        <option value="cancelada" ${item.status === 'cancelada' ? 'selected' : ''}>Cancelada</option>
+                        <option value="reagendar" ${item.status === 'reagendar' ? 'selected' : ''}>Reagendar</option>
+                    </select>
+                    <button onclick="removeItem('agenda', ${idx})" class="opacity-0 group-hover:opacity-100 text-red-400 transition-all shrink-0"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function updateAgenda(idx, field, val) {
+            state.agenda[idx][field] = val;
+            if(field === 'status') renderAgenda();
+            save();
+        }
+
+        // --- TAREFAS GENÉRICAS (Action Items, Follow-Ups, Propostas) ---
+        function addAccordion(section) {
+            state[section].groups.push({ id: Date.now(), title: 'Novo Grupo', isOpen: true, tasks: [] });
+            renderTaskSection(section, `${section}-container`);
+            save();
+        }
+
+        function addTask(section, groupId = null) {
+            const newTask = { id: Date.now(), text: '', done: false };
+            if (groupId) {
+                const group = state[section].groups.find(g => g.id === groupId);
+                group.tasks.push(newTask);
+            } else {
+                state[section].loose.push(newTask);
+            }
+            renderTaskSection(section, `${section}-container`);
+            save();
+        }
+
+        function toggleAccordion(section, idx) {
+            state[section].groups[idx].isOpen = !state[section].groups[idx].isOpen;
+            renderTaskSection(section, `${section}-container`);
+            save();
+        }
+
+        function renderTaskSection(sectionKey, containerId) {
+            const container = document.getElementById(containerId);
+            let html = '';
+            const data = state[sectionKey];
+
+            data.groups.forEach((group, gIdx) => {
+                html += `
+                    <div class="glass-darker rounded-xl overflow-hidden border border-white/5">
+                        <div class="flex items-center justify-between p-3 cursor-pointer hover:bg-white/5" onclick="toggleAccordion('${sectionKey}', ${gIdx})">
+                            <div class="flex items-center gap-2 w-full pr-2">
+                                <i data-lucide="${group.isOpen ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                <input type="text" value="${group.title}" onclick="event.stopPropagation()" oninput="state.${sectionKey}.groups[${gIdx}].title = this.value; save()" class="bg-transparent border-none outline-none font-medium text-sm w-full">
+                            </div>
+                            <button onclick="event.stopPropagation(); addTask('${sectionKey}', ${group.id})" class="text-xs text-slate-400 hover:text-white transition-colors shrink-0"><i data-lucide="plus-circle" class="w-4 h-4"></i></button>
+                        </div>
+                        <div class="accordion-content ${group.isOpen ? 'p-3 pt-0 space-y-2' : 'max-h-0 opacity-0 hidden'}">
+                            ${group.tasks.map((t, tIdx) => renderTaskHtml(t, `${sectionKey}.groups[${gIdx}].tasks[${tIdx}]`, `'${sectionKey}', 'group', ${gIdx}, ${tIdx}`)).join('')}
+                            <button onclick="removeItem('${sectionKey}-group', ${gIdx})" class="text-[9px] uppercase text-red-500 mt-2 opacity-50 hover:opacity-100">Excluir Grupo</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `<div class="space-y-2 mt-4 border-t border-white/5 pt-4">
+                <p class="text-[10px] uppercase tracking-widest text-slate-500 mb-2 font-bold">Avulsas</p>
+                ${data.loose.map((t, idx) => renderTaskHtml(t, `${sectionKey}.loose[${idx}]`, `'${sectionKey}', 'loose', null, ${idx}`)).join('')}
+            </div>`;
+
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function renderTaskHtml(task, path, deleteArgs) {
+            return `
+                <div class="flex items-center gap-2 group relative">
+                    <input type="checkbox" ${task.done ? 'checked' : ''} onchange="updateTaskPath('${path}', 'done', this.checked)" class="w-3.5 h-3.5 rounded accent-slate-400 shrink-0 cursor-pointer">
+                    <input type="text" value="${task.text}" oninput="updateTaskPath('${path}', 'text', this.value)" placeholder="Descrição..." class="bg-transparent border-none outline-none text-xs flex-1 min-w-0 ${task.done ? 'line-through opacity-40' : ''}">
+                    <button onclick="removeTask(${deleteArgs})" class="opacity-0 group-hover:opacity-100 text-red-400 transition-all shrink-0"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                </div>
+            `;
+        }
+
+        function updateTaskPath(path, field, val) {
+            const parts = path.replace(/\]/g, '').split(/[.\[]/);
+            let target = state;
+            for (let i = 0; i < parts.length - 1; i++) target = target[parts[i]];
+            target[parts[parts.length - 1]][field] = val;
+            
+            if(field === 'done') {
+                const section = parts[0]; 
+                renderTaskSection(section, `${section}-container`);
+            }
+            save();
+        }
+
+        // Funções de Exclusão Universal
+        function removeTask(section, type, groupIdx, taskIdx) {
+            if (type === 'loose') {
+                state[section].loose.splice(taskIdx, 1);
+            } else if (type === 'group') {
+                state[section].groups[groupIdx].tasks.splice(taskIdx, 1);
+            }
+            renderTaskSection(section, `${section}-container`);
+            save();
+        }
+
+        function removeItem(type, idx) {
+            if (type === 'agenda') state.agenda.splice(idx, 1);
+            else if (type.includes('-group')) {
+                const section = type.split('-')[0];
+                state[section].groups.splice(idx, 1);
+            }
+            renderAll();
+            save();
+        }
+
+        // --- HISTÓRICO MODAL ---
+        function openHistoryModal() {
+            document.getElementById('history-modal').classList.remove('hidden');
+            renderHistoryList();
+        }
+        function closeHistoryModal() {
+            document.getElementById('history-modal').classList.add('hidden');
+        }
+        function toggleHistoryDetail(idx) {
+            const content = document.getElementById(`history-detail-${idx}`);
+            const icon = document.getElementById(`history-icon-${idx}`);
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.setAttribute('data-lucide', 'chevron-down');
+            } else {
+                content.classList.add('hidden');
+                icon.setAttribute('data-lucide', 'chevron-right');
+            }
+            lucide.createIcons();
+        }
+
+        function buildHistoryTaskSection(dataObj, title, colorClass) {
+            if (!dataObj || (dataObj.loose.length === 0 && dataObj.groups.length === 0)) return '';
+            let html = `<div class="mt-4"><h3 class="text-[11px] uppercase font-bold ${colorClass} mb-2 border-b border-white/10 pb-1">${title}</h3><div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
+            
+            if (dataObj.loose.length) {
+                html += `<div><h4 class="text-[10px] uppercase font-bold text-slate-400 mb-1">Avulsas</h4><ul class="pl-2 border-l-2 border-white/10 space-y-1">
+                    ${dataObj.loose.map(t => `<li>${t.done ? '✅' : '⭕'} ${t.text}</li>`).join('')}
+                </ul></div>`;
+            }
+            dataObj.groups.forEach(g => {
+                html += `<div><h4 class="text-[10px] uppercase font-bold text-slate-400 mb-1">📁 ${g.title}</h4><ul class="pl-2 border-l-2 border-white/10 space-y-1">
+                    ${g.tasks.length ? g.tasks.map(t => `<li>${t.done ? '✅' : '⭕'} ${t.text}</li>`).join('') : 'Sem tarefas'}
+                </ul></div>`;
+            });
+            html += `</div></div>`;
+            return html;
+        }
+
+        function renderHistoryList() {
+            const history = JSON.parse(localStorage.getItem('dailyOS_history') || localStorage.getItem('dailyOS_v3_history') || '[]');
+            const container = document.getElementById('history-list-container');
+            
+            if (history.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-500 py-10">Nenhum histórico salvo.</div>`;
+                return;
+            }
+
+            container.innerHTML = history.map((item, idx) => {
+                const d = item.data;
+                const crmList = d.crm.filter(c => c.trim() !== '').join(', ') || 'Nenhum';
+                
+                return `
+                <div class="glass-darker rounded-xl border border-white/5 overflow-hidden">
+                    <div class="flex items-center justify-between p-4 cursor-pointer hover:bg-white/5 transition-colors" onclick="toggleHistoryDetail(${idx})">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="chevron-right" id="history-icon-${idx}" class="w-5 h-5 text-indigo-400"></i>
+                            <span class="font-bold text-slate-200">${item.date}</span>
+                        </div>
+                    </div>
+                    <div id="history-detail-${idx}" class="hidden p-5 pt-0 border-t border-white/5 mt-2 space-y-4 text-sm text-slate-300">
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                            <div>
+                                <h4 class="text-[10px] uppercase font-bold text-indigo-400 mb-1">Clientes Foco</h4>
+                                <p class="pl-2 border-l-2 border-white/10">${crmList}</p>
+                            </div>
+                            <div>
+                                <h4 class="text-[10px] uppercase font-bold text-indigo-400 mb-1">Agenda</h4>
+                                <ul class="pl-2 border-l-2 border-white/10 space-y-1">
+                                    ${d.agenda.length ? d.agenda.map(a => `<li>${a.done ? '✅' : '⭕'} [${a.time || '--:--'}] ${a.text} <span class="text-[9px] uppercase status-${a.status}">(${a.status})</span></li>`).join('') : 'Sem reuniões'}
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        ${buildHistoryTaskSection(d.actionItems, 'Action Items', 'text-emerald-400')}
+                        ${buildHistoryTaskSection(d.followUps, 'Follow-Ups', 'text-sky-400')}
+                        ${buildHistoryTaskSection(d.propostas, 'Propostas', 'text-fuchsia-400')}
+
+                        <div class="mt-4 pt-4 border-t border-white/5">
+                            <h4 class="text-[10px] uppercase font-bold text-amber-400 mb-1">Anotações</h4>
+                            <div class="pl-2 border-l-2 border-white/10 whitespace-pre-wrap">${d.notes || 'Nenhuma nota registrada'}</div>
+                        </div>
+                    </div>
+                </div>
+            `}).join('');
+            lucide.createIcons();
+        }
+
+        // --- UTILITÁRIOS ---
+        function setMode(mode) {
+            state.mode = mode;
+            const body = document.body;
+            const btnM = document.getElementById('btn-morning');
+            const btnN = document.getElementById('btn-night');
+            
+            if (mode === 'morning') {
+                body.className = 'transition-all duration-500 mode-morning p-4 md:p-8 relative';
+                btnM.className = 'p-2 rounded-md transition-all bg-indigo-500/20 text-indigo-400';
+                btnN.className = 'p-2 rounded-md transition-all text-slate-500';
+            } else {
+                body.className = 'transition-all duration-500 mode-night p-4 md:p-8 relative';
+                btnN.className = 'p-2 rounded-md transition-all bg-indigo-500/20 text-indigo-400';
+                btnM.className = 'p-2 rounded-md transition-all text-slate-500';
+            }
+            save();
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.toLocaleTimeString('pt-BR');
+            document.getElementById('date').textContent = now.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            
+            if (now.getHours() === 0 && now.getMinutes() === 0 && now.getSeconds() === 0) {
+                checkDayRollover();
+                renderAll();
+            }
+        }
+
+        function buildSectionTextForClipboard(sectionObj) {
+            if(!sectionObj) return '';
+            let str = sectionObj.loose.map(t => `${t.done ? '✅' : '⭕'} ${t.text}`).join('\n');
+            sectionObj.groups.forEach(g => {
+                if(str) str += '\n';
+                str += `📁 *${g.title}*:\n` + g.tasks.map(t => `  ${t.done ? '✅' : '⭕'} ${t.text}`).join('\n');
+            });
+            return str;
+        }
+
+        async function copyBriefing() {
+            const agendaStr = state.agenda.map(a => `${a.done ? '✅' : '⭕'} [${a.time || '--:--'}] [${a.status.toUpperCase()}] ${a.text}`).join('\n');
+            const crmStr = state.crm.filter(c => c.trim()).map(c => `• ${c}`).join('\n');
+            
+            const briefing = `
+🚀 *DAILY BRIEFING V3.2* - ${state.lastDate}
+
+🎯 *CLIENTES FOCO:*
+${crmStr || 'Nenhum'}
+
+📅 *AGENDA & STATUS:*
+${agendaStr || 'Vazia'}
+
+✅ *ACTION ITEMS:*
+${buildSectionTextForClipboard(state.actionItems) || 'Nenhum'}
+
+🔄 *FOLLOW-UPS:*
+${buildSectionTextForClipboard(state.followUps) || 'Nenhum'}
+
+💼 *PROPOSTAS:*
+${buildSectionTextForClipboard(state.propostas) || 'Nenhuma'}
+
+📝 *ANOTAÇÕES:*
+${state.notes || 'Vazio'}
+            `.trim();
+
+            await navigator.clipboard.writeText(briefing);
+            const toast = document.getElementById('toast');
+            toast.style.opacity = '1';
+            setTimeout(() => toast.style.opacity = '0', 3000);
+        }
+    </script>
+</body>
+</html>
